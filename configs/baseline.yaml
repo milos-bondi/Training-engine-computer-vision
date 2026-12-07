@@ -1,0 +1,14 @@
+# Riproducibilità e hardware
+seed: 42
+device: "auto"       # "auto", "mps", "cuda", o "cpu"
+num_workers: 2
+
+# Dati e percorsi
+data_dir: "data"
+output_dir: "results"
+val_split: 0.1       # 10% del train (5000 immagini su 50000)
+
+# Iperparametri di training
+epochs: 20
+batch_size: 128
+lr: 0.001

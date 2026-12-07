@@ -1,0 +1,56 @@
+from dataclasses import dataclass, asdict
+import yaml
+from pathlib import Path
+import torch
+
+@dataclass
+class TrainConfig:
+    seed: int
+    device: str
+    num_workers: int
+    data_dir: str
+    output_dir: str
+    val_split: float
+    epochs: int
+    batch_size: int
+    lr: float
+
+    def __post_init__(self):
+        if self.seed < 0:
+            raise ValueError("Choose a valid seed")
+        if self.lr <= 0:
+            raise ValueError("Learning rate must be positive")
+        if self.num_workers < 0:
+            raise ValueError("Num workers must be positive integer")
+        if not (0 < self.val_split < 1):
+            raise ValueError("Invalid validation split")
+        if self.epochs < 1:
+            raise ValueError("At least 1 epoch is required")
+        if self.batch_size < 1:
+            raise ValueError("Choose a valid batch size")
+        if self.device not in ["auto", "mps", "cuda", "cpu"]:
+            raise ValueError("Invalid device")
+        if self.device == "auto":
+            if torch.cuda.is_available():
+                self.device = "cuda"
+            elif torch.backends.mps.is_available():
+                self.device = "mps"
+            else:
+                self.device = "cpu"
+                
+
+
+def load_config(config_path: str | Path):
+    with open(config_path, "r", encoding="utf-8") as file:
+        data = yaml.safe_load(file)
+    cfg = TrainConfig(**data)
+    output_dir = Path(cfg.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    resolved_path = output_dir / "resolved_config.yaml"
+    with open(resolved_path, "w", encoding="utf-8") as out_file:
+        yaml.safe_dump(asdict(cfg), out_file, sort_keys=False)
+
+    return cfg
+
+
+

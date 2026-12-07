@@ -11,17 +11,22 @@ dependencies = [
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
     "pandas>=3.1.2",
+    "pyyaml>=6.0.4",
     "scikit-learn>=1.9.1",
     "scipy>=1.18.1",
     "torch>=2.15.0",
+    "torchvision>=0.29.2",
 ]
 
 [project.scripts]
-training-engine-computer-vision = "training_engine_computer_vision:main"
+training-engine-computer-vision = "vision:main"
 
 [build-system]
 requires = ["uv_build>=0.11.14,<0.12.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "vision"
 
 [dependency-groups]
 dev = [

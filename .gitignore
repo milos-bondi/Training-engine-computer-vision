@@ -229,3 +229,4 @@ __marimo__/
 results/*
 !results/.gitkeep
 .DS_Store
+data/

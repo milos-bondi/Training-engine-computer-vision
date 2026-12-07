@@ -1,0 +1,129 @@
+from pathlib import Path
+import pytest
+import torch
+
+from vision.config import TrainConfig, load_config
+from vision.data import build_loaders
+import yaml
+
+
+def _make_test_config(tmp_path: Path, seed: int = 42) -> TrainConfig:
+    """Helper per creare una config veloce per i test senza duplicare codice."""
+    return TrainConfig(
+        seed=seed,
+        device="cpu",
+        num_workers=0,
+        data_dir="data",
+        output_dir=str(tmp_path),
+        val_split=0.1,
+        epochs=1,
+        batch_size=8,
+        lr=1e-3,
+    )
+
+
+def test_split_reproducibility(tmp_path: Path) -> None:
+    cfg1 = _make_test_config(tmp_path / "run1", seed=42)
+    cfg2 = _make_test_config(tmp_path / "run2", seed=42)
+    cfg3 = _make_test_config(tmp_path / "run3", seed=99)
+
+    train1, val1, _ = build_loaders(cfg1)
+    train2, val2, _ = build_loaders(cfg2)
+    train3, val3, _ = build_loaders(cfg3)
+
+    # Stesso seed -> stessi identici indici
+    assert train1.dataset.indices == train2.dataset.indices
+    assert val1.dataset.indices == val2.dataset.indices
+
+    # Seed diverso -> indici diversi
+    assert train1.dataset.indices != train3.dataset.indices
+    assert val1.dataset.indices != val3.dataset.indices
+
+
+def test_val_is_deterministic(tmp_path: Path) -> None:
+    cfg = _make_test_config(tmp_path=tmp_path/"run", seed=42)
+    _, val, _ = build_loaders(cfg)
+
+    img1, label1 = val.dataset[0]
+    img2, label2 = val.dataset[0]
+
+    assert label1 == label2
+    assert torch.equal(img1, img2)
+
+
+def test_batch_shape_dtype_and_labels(tmp_path):
+    cfg = _make_test_config(tmp_path=tmp_path/"run", seed=42)
+    train_loader, _, _ = build_loaders(cfg)
+
+    images, labels = next(iter(train_loader))
+
+    assert images.shape == (cfg.batch_size, 3, 32, 32)
+    assert images.dtype == torch.float32
+    assert labels.shape == (cfg.batch_size,)
+    assert labels.dtype == torch.int64
+    assert labels.min() >= 0 and labels.max() <= 9
+
+def test_config_validation_and_loading(tmp_path: Path) -> None:
+    # 1. Verifica che i parametri invalidi sollevino ValueError
+    with pytest.raises(ValueError):
+        TrainConfig(
+            seed=42,
+            device="cpu",
+            num_workers=0,
+            data_dir="data",
+            output_dir=str(tmp_path),
+            val_split=0.1,
+            epochs=1,
+            batch_size=8,
+            lr=-0.01,  # LR negativo non valido
+        )
+
+    with pytest.raises(ValueError):
+        TrainConfig(
+            seed=42,
+            device="invalid_device",  # Device non supportato
+            num_workers=0,
+            data_dir="data",
+            output_dir=str(tmp_path),
+            val_split=0.1,
+            epochs=1,
+            batch_size=8,
+            lr=1e-3,
+        )
+
+    with pytest.raises(ValueError):
+        TrainConfig(
+            seed=42,
+            device="cpu",
+            num_workers=0,
+            data_dir="data",
+            output_dir=str(tmp_path),
+            val_split=1.2,  # Split fuori da (0, 1)
+            epochs=1,
+            batch_size=8,
+            lr=1e-3,
+        )
+
+    # 2. Verifica che load_config legga lo YAML, risolva il device e salvi resolved_config.yaml
+    out_dir = tmp_path / "run_out"
+    raw_cfg = {
+        "seed": 123,
+        "device": "auto",
+        "num_workers": 0,
+        "data_dir": "data",
+        "output_dir": str(out_dir),
+        "val_split": 0.1,
+        "epochs": 2,
+        "batch_size": 16,
+        "lr": 0.001,
+    }
+    yaml_path = tmp_path / "test_config.yaml"
+    with open(yaml_path, "w", encoding="utf-8") as f:
+        yaml.safe_dump(raw_cfg, f)
+
+    cfg = load_config(yaml_path)
+    resolved_file = out_dir / "resolved_config.yaml"
+
+    assert cfg.seed == 123
+    assert cfg.device in ("cuda", "mps", "cpu")
+    assert resolved_file.exists()    
