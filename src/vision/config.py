@@ -14,6 +14,9 @@ class TrainConfig:
     epochs: int
     batch_size: int
     lr: float
+    model_name: str
+    num_classes: int
+    dropout: float
 
     def __post_init__(self):
         if self.seed < 0:
@@ -24,12 +27,18 @@ class TrainConfig:
             raise ValueError("Num workers must be positive integer")
         if not (0 < self.val_split < 1):
             raise ValueError("Invalid validation split")
+        if not (0 <= self.dropout < 1):
+            raise ValueError("Invalid dropout ratio")
         if self.epochs < 1:
             raise ValueError("At least 1 epoch is required")
         if self.batch_size < 1:
             raise ValueError("Choose a valid batch size")
         if self.device not in ["auto", "mps", "cuda", "cpu"]:
             raise ValueError("Invalid device")
+        if self.num_classes < 2:
+            raise ValueError("invalid target number of classes, must be at least 2")
+        if self.model_name not in ["small_cnn", "mlp", "resnet"]:
+            raise ValueError("Invalid model name")
         if self.device == "auto":
             if torch.cuda.is_available():
                 self.device = "cuda"

@@ -19,6 +19,9 @@ def _make_test_config(tmp_path: Path, seed: int = 42) -> TrainConfig:
         epochs=1,
         batch_size=8,
         lr=1e-3,
+        model_name="small_cnn",
+        num_classes= 10,
+        dropout= 0.2,
     )
 
 
@@ -76,6 +79,9 @@ def test_config_validation_and_loading(tmp_path: Path) -> None:
             epochs=1,
             batch_size=8,
             lr=-0.01,  # LR negativo non valido
+            model_name="small_cnn",
+            num_classes= 10,
+            dropout= 0.2,
         )
 
     with pytest.raises(ValueError):
@@ -89,6 +95,9 @@ def test_config_validation_and_loading(tmp_path: Path) -> None:
             epochs=1,
             batch_size=8,
             lr=1e-3,
+            model_name="small_cnn",
+            num_classes= 10,
+            dropout= 0.2,
         )
 
     with pytest.raises(ValueError):
@@ -102,21 +111,27 @@ def test_config_validation_and_loading(tmp_path: Path) -> None:
             epochs=1,
             batch_size=8,
             lr=1e-3,
+            model_name="small_cnn",
+            num_classes= 10,
+            dropout= 0.2,
         )
 
     # 2. Verifica che load_config legga lo YAML, risolva il device e salvi resolved_config.yaml
     out_dir = tmp_path / "run_out"
     raw_cfg = {
-        "seed": 123,
-        "device": "auto",
-        "num_workers": 0,
-        "data_dir": "data",
-        "output_dir": str(out_dir),
-        "val_split": 0.1,
-        "epochs": 2,
-        "batch_size": 16,
-        "lr": 0.001,
-    }
+            "seed": 123,
+            "device": "auto",
+            "num_workers": 0,
+            "data_dir": "data",
+            "output_dir": str(out_dir),
+            "val_split": 0.1,
+            "epochs": 2,
+            "batch_size": 16,
+            "lr": 0.001,
+            "model_name": "small_cnn",
+            "num_classes": 10,
+            "dropout": 0.2,
+        }
     yaml_path = tmp_path / "test_config.yaml"
     with open(yaml_path, "w", encoding="utf-8") as f:
         yaml.safe_dump(raw_cfg, f)

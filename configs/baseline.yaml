@@ -12,3 +12,8 @@ val_split: 0.1       # 10% del train (5000 immagini su 50000)
 epochs: 20
 batch_size: 128
 lr: 0.001
+
+# Model info
+model_name: "small_cnn"
+num_classes: 10
+dropout: 0.2
