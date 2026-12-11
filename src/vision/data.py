@@ -47,7 +47,8 @@ def build_loaders(cfg: TrainConfig):
     test = datasets.CIFAR10(root=cfg.data_dir, train=False, transform=make_transforms(split="test"), download=True)
 
     # 4. Create dataLoaders
-    train_loader = DataLoader(dataset=train_subset, shuffle=True, batch_size=cfg.batch_size, num_workers=cfg.num_workers, persistent_workers=use_persistent)
+    shuffle_generator = torch.Generator().manual_seed(cfg.seed)
+    train_loader = DataLoader(dataset=train_subset, shuffle=True, batch_size=cfg.batch_size, num_workers=cfg.num_workers, persistent_workers=use_persistent, generator=shuffle_generator)
     val_loader = DataLoader(dataset=validation_subset, shuffle=False, batch_size=cfg.batch_size, num_workers=cfg.num_workers, persistent_workers=use_persistent)
     test_loader = DataLoader(dataset=test, shuffle=False, batch_size=cfg.batch_size, num_workers=cfg.num_workers, persistent_workers=use_persistent)
 
