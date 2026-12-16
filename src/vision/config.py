@@ -3,6 +3,7 @@ import yaml
 from pathlib import Path
 import torch
 
+
 @dataclass
 class TrainConfig:
     seed: int
@@ -17,6 +18,11 @@ class TrainConfig:
     model_name: str
     num_classes: int
     dropout: float
+    augment: bool = False
+    optimizer: str = "adamw"
+    weight_decay: float = 1e-4
+    momentum: float = 0.9
+    scheduler: str = "cosine"
 
     def __post_init__(self):
         if self.seed < 0:
@@ -46,7 +52,10 @@ class TrainConfig:
                 self.device = "mps"
             else:
                 self.device = "cpu"
-                
+        if self.optimizer not in ["adamw", "sgd"]:
+            raise ValueError("invalid optimizer")
+        if self.scheduler not in ["cosine", "step", "none"]:
+            raise ValueError("invalid scheduler")
 
 
 def load_config(config_path: str | Path):
@@ -60,6 +69,3 @@ def load_config(config_path: str | Path):
         yaml.safe_dump(asdict(cfg), out_file, sort_keys=False)
 
     return cfg
-
-
-
