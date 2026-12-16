@@ -5,11 +5,12 @@ from vision.model import SmallCNN
 from torch import nn
 from vision.engine import Trainer
 
+
 def test_classification_meter_known_predictions():
     meter = ClassificationMeter(num_classes=3)
 
     # batch1
-    y1 = torch.tensor([0,1])
+    y1 = torch.tensor([0, 1])
     logits1 = torch.tensor([[10.0, 0.0, 0.0], [0.0, 0.0, 10.0]])
     loss1 = 1.0
     meter.update(logits=logits1, y=y1, loss=loss1)
@@ -29,10 +30,11 @@ def test_classification_meter_known_predictions():
     assert res["confusion_matrix"][2, 2] == 1
     assert abs(res["macro_f1"] - 5 / 9) < 1e-6
 
+
 def test_trainer_fit_synthetic_dataset():
     x = torch.randn(16, 3, 32, 32)
     y = torch.randint(0, 10, (16,))
-    dataset = TensorDataset(x,y)
+    dataset = TensorDataset(x, y)
     train_loader = DataLoader(dataset=dataset, batch_size=8)
     val_loader = train_loader
 
@@ -42,14 +44,21 @@ def test_trainer_fit_synthetic_dataset():
 
     w_before = model.classifier[-1].weight.detach().clone()
 
-    trainer = Trainer(model=model, optimizer=optimizer, criterion=criterion, device=torch.device("cpu"), num_classes=10)
+    trainer = Trainer(
+        model=model,
+        optimizer=optimizer,
+        criterion=criterion,
+        device=torch.device("cpu"),
+        num_classes=10,
+    )
     history = trainer.fit(train_loader=train_loader, val_loader=val_loader, epochs=2)
 
     for element in history:
-        assert set(element.keys()) == {"epoch", "train", "val"}
+        assert set(element.keys()) == {"epoch", "train", "val", "lr"}
 
     assert not torch.equal(w_before, model.classifier[-1].weight)
     assert len(history) == 2
+
 
 def test_scheduler_step_timing() -> None:
     x = torch.randn(8, 4)

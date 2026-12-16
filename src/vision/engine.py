@@ -32,7 +32,9 @@ class Trainer:
         self.scheduler_step_on = scheduler_step_on
         self.start_epoch: int = 0
         self.best_metric: float = float("-inf")
-        self.checkpoint_dir = Path(checkpoint_dir) if checkpoint_dir is not None else None
+        self.checkpoint_dir = (
+            Path(checkpoint_dir) if checkpoint_dir is not None else None
+        )
         self.seed = seed
 
     def train_epoch(self, loader: DataLoader) -> dict[str, object]:
@@ -75,7 +77,9 @@ class Trainer:
 
         return meter.compute()
 
-    def fit(self, train_loader: DataLoader, val_loader: DataLoader, epochs: int) -> list[dict[str, object]]:
+    def fit(
+        self, train_loader: DataLoader, val_loader: DataLoader, epochs: int
+    ) -> list[dict[str, object]]:
         history: list[dict[str, object]] = []
         for epoch in range(self.start_epoch, epochs):
             torch.manual_seed(self.seed + epoch)
@@ -99,20 +103,30 @@ class Trainer:
                     "epoch": epoch + 1,
                     "model_state_dict": self.model.state_dict(),
                     "optimizer_state_dict": self.optimizer.state_dict(),
-                    "scheduler_state_dict": self.scheduler.state_dict() if self.scheduler is not None else None,
+                    "scheduler_state_dict": self.scheduler.state_dict()
+                    if self.scheduler is not None
+                    else None,
                     "best_metric": self.best_metric,
                 }
                 save_checkpoint(state, self.checkpoint_dir / "last.pt")
                 if is_best:
                     save_checkpoint(state, self.checkpoint_dir / "best.pt")
 
-            history.append(
-                {
-                    "epoch": epoch + 1,
-                    "lr": train_metrics["lr"],
-                    "train": train_metrics,
-                    "val": val_metrics,
-                }
+            entry = {
+                "epoch": epoch + 1,
+                "lr": train_metrics["lr"],
+                "train": train_metrics,
+                "val": val_metrics,
+            }
+
+            history.append(entry)
+
+            tr = entry["train"]
+            va = entry["val"]
+            print(
+                f"Epoch {entry['epoch']:02d} | LR: {entry['lr']:.6f} | "
+                f"Train Loss: {tr['loss']:.4f}, Acc: {tr['accuracy']:.2%}, F1: {tr['macro_f1']:.4f} | "
+                f"Val Loss: {va['loss']:.4f}, Acc: {va['accuracy']:.2%}, F1: {va['macro_f1']:.4f}"
             )
 
         return history
