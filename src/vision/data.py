@@ -1,3 +1,5 @@
+"""CIFAR-10 transforms, deterministic dataset splits, and data loaders."""
+
 import torch
 from torch.utils.data import DataLoader, Subset
 from torchvision import datasets, transforms
@@ -9,6 +11,10 @@ cifar_std = (0.2470, 0.2436, 0.2617)
 
 
 def make_transforms(split: str, augment: bool = False):
+    """Build the transform pipeline for a dataset split.
+
+    Augmentation is applied only to the training split when enabled.
+    """
     split_sets = ("train", "test", "val")
     ops = []
 
@@ -31,6 +37,7 @@ def make_transforms(split: str, augment: bool = False):
 
 
 def build_loaders(cfg: TrainConfig):
+    """Create reproducible train, validation, and test data loaders."""
     use_persistent: bool = cfg.num_workers > 0
 
     train = datasets.CIFAR10(
@@ -46,18 +53,18 @@ def build_loaders(cfg: TrainConfig):
         download=True,
     )
 
-    # 1. Generate indexes
+    # Generate a seeded split of the official training set.
     index_generator = torch.Generator().manual_seed(cfg.seed)
     indexes = torch.randperm(n=len(train), generator=index_generator).tolist()
     val_length = int(len(train) * cfg.val_split)
     val_indexes = indexes[:val_length]
     train_indexes = indexes[val_length:]
 
-    # 2. Create and save train/validation sets
+    # Apply split-specific transforms to the training and validation subsets.
     train_subset = Subset(train, train_indexes)
     validation_subset = Subset(validation, val_indexes)
 
-    # 3. Create test set
+    # Use the official held-out test set for final evaluation.
     test = datasets.CIFAR10(
         root=cfg.data_dir,
         train=False,
@@ -65,7 +72,7 @@ def build_loaders(cfg: TrainConfig):
         download=True,
     )
 
-    # 4. Create dataLoaders
+    # Configure loaders, including deterministic training shuffling.
     shuffle_generator = torch.Generator().manual_seed(cfg.seed)
     train_loader = DataLoader(
         dataset=train_subset,

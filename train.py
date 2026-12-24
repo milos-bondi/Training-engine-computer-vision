@@ -1,3 +1,5 @@
+"""Command-line entry point for CIFAR-10 training and checkpoint evaluation."""
+
 import argparse
 import json
 import random
@@ -32,6 +34,7 @@ CIFAR10_CLASSES = (
 
 
 def _json_default(obj: object) -> object:
+    """Convert tensors to JSON-compatible lists and reject unknown objects."""
     if isinstance(obj, torch.Tensor):
         return obj.tolist()
     raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
@@ -41,6 +44,7 @@ def build_optimizer(
     cfg: TrainConfig,
     model: nn.Module,
 ) -> AdamW | SGD:
+    """Create the optimizer selected by the training configuration."""
     if cfg.optimizer == "adamw":
         return torch.optim.AdamW(
             params=model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay
@@ -60,6 +64,7 @@ def build_scheduler(
     cfg: TrainConfig,
     optimizer: torch.optim.Optimizer,
 ) -> CosineAnnealingLR | StepLR | None:
+    """Create the configured learning-rate scheduler, if enabled."""
     if cfg.scheduler == "cosine":
         return torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer=optimizer, T_max=cfg.epochs
@@ -75,6 +80,7 @@ def build_scheduler(
 
 
 def parse_args() -> argparse.Namespace:
+    """Parse command-line options for training and evaluation."""
     parser = argparse.ArgumentParser(description="Train CIFAR-10 classifier")
     parser.add_argument(
         "--config",
@@ -103,6 +109,7 @@ def collect_errors(
     device: torch.device,
     max_errors: int = 10,
 ) -> list[dict[str, object]]:
+    """Collect the highest-confidence misclassified samples from a loader."""
     model.eval()
     errors: list[dict[str, object]] = []
     sample_idx = 0
@@ -135,6 +142,7 @@ def run_training(
     config_path: str | Path,
     resume_path: str | Path | None = None,
 ) -> dict[str, object]:
+    """Train a model, optionally resume it, and write a metrics summary."""
     cfg = load_config(config_path=config_path)
 
     torch.manual_seed(cfg.seed)
@@ -187,6 +195,7 @@ def run_evaluation(
     resume_path: str | Path | None,
     max_errors: int = 10,
 ) -> dict[str, object]:
+    """Evaluate a checkpoint on CIFAR-10 test data and save its results."""
     if resume_path is None:
         raise ValueError("--eval-only requires --resume <path_to_checkpoint>")
 
@@ -241,6 +250,7 @@ def run_evaluation(
 
 
 def main() -> None:
+    """Dispatch to training or evaluation based on the command-line options."""
     args = parse_args()
     if args.eval_only:
         run_evaluation(config_path=args.config, resume_path=args.resume)

@@ -1,16 +1,23 @@
+"""Streaming classification loss, accuracy, macro-F1, and confusion metrics."""
+
 import torch
 
 class ClassificationMeter:
+    """Accumulate predictions and compute common multiclass metrics."""
+
     def __init__(self, num_classes: int):
+        """Create a meter for the specified number of classes."""
         self.num_classes = num_classes
         self.reset()
     def reset(self) -> None:
+        """Clear accumulated loss, sample count, and confusion matrix."""
         self.total_loss: float = 0
         self.total_samples: int = 0
         self.confusion_matrix = torch.zeros((self.num_classes, self.num_classes), dtype=torch.int64)
 
     @torch.no_grad()
     def update(self, logits: torch.Tensor, y: torch.Tensor, loss: float) -> None:
+        """Add one batch of logits, targets, and mean batch loss."""
         preds = logits.argmax(dim=1).detach().cpu()
         targets = y.detach().cpu()
 
@@ -26,6 +33,7 @@ class ClassificationMeter:
             )
 
     def compute(self) -> dict[str, object]:
+        """Return average loss, accuracy, macro-F1, and a confusion matrix."""
         if self.total_samples <= 0:
             raise RuntimeError("cannot compute metrics with 0 samples")
         cm = self.confusion_matrix.float()

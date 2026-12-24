@@ -1,3 +1,5 @@
+"""Tests for classification metrics and trainer behavior."""
+
 from vision.metrics import ClassificationMeter
 import torch
 from torch.utils.data import DataLoader, TensorDataset
@@ -7,15 +9,16 @@ from vision.engine import Trainer
 
 
 def test_classification_meter_known_predictions():
+    """Check metric calculations against a small known confusion matrix."""
     meter = ClassificationMeter(num_classes=3)
 
-    # batch1
+    # First batch.
     y1 = torch.tensor([0, 1])
     logits1 = torch.tensor([[10.0, 0.0, 0.0], [0.0, 0.0, 10.0]])
     loss1 = 1.0
     meter.update(logits=logits1, y=y1, loss=loss1)
 
-    # batch2
+    # Second batch.
     y2 = torch.tensor([2])
     logits2 = torch.tensor([[0.0, 0.0, 10.0]])
     loss2 = 4.0
@@ -32,6 +35,7 @@ def test_classification_meter_known_predictions():
 
 
 def test_trainer_fit_synthetic_dataset():
+    """Verify that fitting updates model weights and records each epoch."""
     x = torch.randn(16, 3, 32, 32)
     y = torch.randint(0, 10, (16,))
     dataset = TensorDataset(x, y)
@@ -61,13 +65,14 @@ def test_trainer_fit_synthetic_dataset():
 
 
 def test_scheduler_step_timing() -> None:
+    """Check scheduler stepping at either epoch or batch frequency."""
     x = torch.randn(8, 4)
     y = torch.randint(0, 2, (8,))
-    loader = DataLoader(TensorDataset(x, y), batch_size=4)  # 2 batch per epoca
+    loader = DataLoader(TensorDataset(x, y), batch_size=4)  # Two batches per epoch.
     criterion = nn.CrossEntropyLoss()
     device = torch.device("cpu")
 
-    # Caso 1: cadenza "epoch" -> il LR resta invariato durante train_epoch e scende solo a fine epoca in fit()
+    # Epoch scheduling changes the learning rate only after an epoch completes.
     model_epoch = nn.Linear(4, 2)
     opt_epoch = torch.optim.SGD(model_epoch.parameters(), lr=0.1)
     sched_epoch = torch.optim.lr_scheduler.StepLR(opt_epoch, step_size=1, gamma=0.5)
@@ -87,7 +92,7 @@ def test_scheduler_step_timing() -> None:
     trainer_epoch.fit(loader, loader, epochs=1)
     assert abs(opt_epoch.param_groups[0]["lr"] - 0.05) < 1e-6
 
-    # Caso 2: cadenza "batch" -> 2 batch in train_epoch dimezzano il LR due volte (0.1 -> 0.05 -> 0.025)
+    # Batch scheduling changes the learning rate after each training batch.
     model_batch = nn.Linear(4, 2)
     opt_batch = torch.optim.SGD(model_batch.parameters(), lr=0.1)
     sched_batch = torch.optim.lr_scheduler.StepLR(opt_batch, step_size=1, gamma=0.5)

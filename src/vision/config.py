@@ -1,3 +1,5 @@
+"""Configuration schema, validation, and YAML loading for training runs."""
+
 from dataclasses import dataclass, asdict
 import yaml
 from pathlib import Path
@@ -6,6 +8,7 @@ import torch
 
 @dataclass
 class TrainConfig:
+    """Validated settings that control data loading, modeling, and training."""
     seed: int
     device: str
     num_workers: int
@@ -25,6 +28,7 @@ class TrainConfig:
     scheduler: str = "cosine"
 
     def __post_init__(self):
+        """Validate values and resolve the automatic device selection."""
         if self.seed < 0:
             raise ValueError("Choose a valid seed")
         if self.lr <= 0:
@@ -59,6 +63,14 @@ class TrainConfig:
 
 
 def load_config(config_path: str | Path):
+    """Load a YAML configuration and write its resolved values to the output.
+
+    Args:
+        config_path: Path to the YAML configuration file.
+
+    Returns:
+        A validated :class:`TrainConfig` instance.
+    """
     with open(config_path, "r", encoding="utf-8") as file:
         data = yaml.safe_load(file)
     cfg = TrainConfig(**data)

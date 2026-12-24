@@ -1,3 +1,5 @@
+"""Tests for data splitting, transforms, batches, and configuration loading."""
+
 from pathlib import Path
 import pytest
 import torch
@@ -8,7 +10,7 @@ import yaml
 
 
 def _make_test_config(tmp_path: Path, seed: int = 42) -> TrainConfig:
-    """Helper per creare una config veloce per i test senza duplicare codice."""
+    """Create a small CPU configuration for data-loader tests."""
     return TrainConfig(
         seed=seed,
         device="cpu",
@@ -26,6 +28,7 @@ def _make_test_config(tmp_path: Path, seed: int = 42) -> TrainConfig:
 
 
 def test_split_reproducibility(tmp_path: Path) -> None:
+    """Verify that split indices are stable for a given seed."""
     cfg1 = _make_test_config(tmp_path / "run1", seed=42)
     cfg2 = _make_test_config(tmp_path / "run2", seed=42)
     cfg3 = _make_test_config(tmp_path / "run3", seed=99)
@@ -34,16 +37,17 @@ def test_split_reproducibility(tmp_path: Path) -> None:
     train2, val2, _ = build_loaders(cfg2)
     train3, val3, _ = build_loaders(cfg3)
 
-    # Stesso seed -> stessi identici indici
+    # The same seed must produce identical split indices.
     assert train1.dataset.indices == train2.dataset.indices
     assert val1.dataset.indices == val2.dataset.indices
 
-    # Seed diverso -> indici diversi
+    # A different seed must produce different split indices.
     assert train1.dataset.indices != train3.dataset.indices
     assert val1.dataset.indices != val3.dataset.indices
 
 
 def test_val_is_deterministic(tmp_path: Path) -> None:
+    """Verify repeated access returns the same validation sample."""
     cfg = _make_test_config(tmp_path=tmp_path/"run", seed=42)
     _, val, _ = build_loaders(cfg)
 
@@ -55,6 +59,7 @@ def test_val_is_deterministic(tmp_path: Path) -> None:
 
 
 def test_batch_shape_dtype_and_labels(tmp_path):
+    """Check image and label shapes, dtypes, and label range."""
     cfg = _make_test_config(tmp_path=tmp_path/"run", seed=42)
     train_loader, _, _ = build_loaders(cfg)
 
@@ -67,7 +72,8 @@ def test_batch_shape_dtype_and_labels(tmp_path):
     assert labels.min() >= 0 and labels.max() <= 9
 
 def test_config_validation_and_loading(tmp_path: Path) -> None:
-    # 1. Verifica che i parametri invalidi sollevino ValueError
+    """Check invalid values and YAML configuration resolution."""
+    # Invalid configuration values must raise ValueError.
     with pytest.raises(ValueError):
         TrainConfig(
             seed=42,
@@ -78,7 +84,7 @@ def test_config_validation_and_loading(tmp_path: Path) -> None:
             val_split=0.1,
             epochs=1,
             batch_size=8,
-            lr=-0.01,  # LR negativo non valido
+            lr=-0.01,  # Negative learning rates are invalid.
             model_name="small_cnn",
             num_classes= 10,
             dropout= 0.2,
@@ -87,7 +93,7 @@ def test_config_validation_and_loading(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         TrainConfig(
             seed=42,
-            device="invalid_device",  # Device non supportato
+            device="invalid_device",  # Unsupported device name.
             num_workers=0,
             data_dir="data",
             output_dir=str(tmp_path),
@@ -107,7 +113,7 @@ def test_config_validation_and_loading(tmp_path: Path) -> None:
             num_workers=0,
             data_dir="data",
             output_dir=str(tmp_path),
-            val_split=1.2,  # Split fuori da (0, 1)
+            val_split=1.2,  # Validation fraction must be between zero and one.
             epochs=1,
             batch_size=8,
             lr=1e-3,
@@ -116,7 +122,7 @@ def test_config_validation_and_loading(tmp_path: Path) -> None:
             dropout= 0.2,
         )
 
-    # 2. Verifica che load_config legga lo YAML, risolva il device e salvi resolved_config.yaml
+    # Loading resolves the device and writes the effective configuration.
     out_dir = tmp_path / "run_out"
     raw_cfg = {
             "seed": 123,
@@ -141,4 +147,4 @@ def test_config_validation_and_loading(tmp_path: Path) -> None:
 
     assert cfg.seed == 123
     assert cfg.device in ("cuda", "mps", "cpu")
-    assert resolved_file.exists()    
+    assert resolved_file.exists()

@@ -1,90 +1,117 @@
-# Training Engine & Computer Vision (CIFAR-10)
+# CIFAR-10 Training Engine
 
-A modular, reproducible PyTorch training pipeline for CIFAR-10 image classification featuring YAML-based configuration, atomic checkpointing with full RNG resumption, unit testing, and systematic experiment tracking.
+A compact PyTorch project for reproducible CIFAR-10 image classification. It includes configurable data loading, a small convolutional network, training and validation metrics, atomic checkpoints, resume support, and test-set error analysis.
 
 ## Features
 
-- **Reproducible Data Pipeline (`src/vision/data.py`)**: Deterministic train/val split via `torch.Generator`, optional data augmentation (`RandomCrop`, `RandomHorizontalFlip`) for training only, and per-epoch deterministic batch shuffling.
-- **Custom CNN (`src/vision/model.py`)**: `SmallCNN` (3 `ConvBlock` layers with BatchNorm, ReLU, MaxPool, Global Average Pooling, and Dropout) — **94,762 trainable parameters**.
-- **Training Engine (`src/vision/engine.py`)**: Decoupled `Trainer` supporting epoch/batch LR scheduling, live metrics tracking (`ClassificationMeter`: loss, accuracy, macro-F1, confusion matrix), and automatic `best.pt` / `last.pt` checkpointing.
-- **Atomic Checkpointing & Resume (`src/vision/checkpoint.py`)**: Saves model, optimizer, scheduler, global epoch, best metric, and Python/NumPy/PyTorch RNG states via temp-file + `os.replace`. Handles corrupted checkpoints with readable errors.
-- **CLI (`train.py`)**: Supports `--config`, `--resume`, and `--eval-only` (evaluating on the held-out test set and extracting the top-10 highest-confidence misclassifications).
+- YAML-based experiment configuration with device selection and validation.
+- Seeded train/validation split and deterministic epoch-level shuffling.
+- Optional random crop and horizontal-flip augmentation for training data.
+- `SmallCNN` with three convolutional blocks, batch normalization, pooling, global average pooling, and dropout (94,762 trainable parameters).
+- Loss, accuracy, macro-F1, and confusion-matrix reporting.
+- Atomic `last.pt` and `best.pt` checkpoints, including optimizer, scheduler, and random-number-generator state.
+- Resume training and evaluate a checkpoint on the held-out CIFAR-10 test set.
 
-## Project Structure
+## Repository layout
 
 ```text
-├── configs/              # Experiment YAML configurations
-├── src/vision/
-│   ├── config.py         # Dataclass config loader & validation
-│   ├── data.py           # CIFAR-10 datasets, transforms & DataLoaders
-│   ├── model.py          # SmallCNN architecture & parameter counter
-│   ├── metrics.py        # ClassificationMeter (accuracy, macro-F1, CM)
-│   ├── checkpoint.py     # Atomic save_checkpoint & resume
-│   └── engine.py         # Trainer loop
-├── tests/
-│   └── test_resume.py    # Resume equivalence & corruption tests
-└── train.py              # CLI entry point (train, resume, eval-only)
+configs/             Experiment configurations
+scripts/             Utility scripts
+src/vision/          Data, model, metrics, checkpoint, and training components
+tests/               Unit and reproducibility tests
+train.py             Command-line entry point
+results/             Generated experiment outputs (not tracked)
+```
 
+## Setup
 
-Usage
-Run Tests
-Bash
+The project requires Python 3.12 or later and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+```
+
+## Usage
+
+Run the test suite:
+
+```bash
 uv run pytest -v
-Train a Model
-Bash
-uv run python train.py --config configs/sgd.yaml
-Resume Training from Checkpoint
-Bash
+```
+
+Train using a configuration:
+
+```bash
+uv run python train.py --config configs/baseline.yaml
+```
+
+Resume from a checkpoint:
+
+```bash
 uv run python train.py --config configs/sgd.yaml --resume results/sgd_seed42/checkpoints/last.pt
-Evaluate Best Checkpoint on Test Set (Error Analysis)
-Bash
+```
+
+Evaluate a checkpoint on the test set and list the highest-confidence errors:
+
+```bash
 uv run python train.py --config configs/sgd.yaml --resume results/sgd_seed42/checkpoints/best.pt --eval-only
-Outputs are saved to cfg.output_dir:
-resolved_config.yaml — exact configuration used
-metrics.json — training/validation history, duration, parameter count
-test_eval.json — test metrics, confusion matrix, and top-10 misclassified samples
-checkpoints/last.pt and checkpoints/best.pt
-Experiment Results
-All experiments were run for 20 epochs on SmallCNN (94,762 parameters) with batch_size=128, num_workers=0, and CosineAnnealingLR.
-1. Ablation Study
-Experiment	Augment	Optimizer	LR	Best Val Acc	Best Val Macro-F1	Duration
-baseline	No	AdamW (wd=1e-4)	0.001	75.24%	0.7503	36.77s
-aug	Yes	AdamW (wd=1e-4)	0.001	73.96%	0.7360	37.66s
-sgd	Yes	SGD (mom=0.9, wd=5e-4)	0.05	79.62%	0.7951	43.69s
-Key takeaway: With 20 epochs and data augmentation enabled, AdamW (lr=1e-3) underfits (Train Acc: 70.44%, Val Acc: 73.96%). Switching to SGD with momentum (lr=0.05, momentum=0.9) combined with Cosine Annealing and augmentation improves validation Macro-F1 by +4.48 pts over the baseline.
-2. Multi-Seed Stability (sgd config)
-Run	Best Val Acc	Best Val Macro-F1	Duration
-sgd.yaml (seed 42)	79.62%	0.7951	52.35s
-sgd_seed7.yaml (seed 7)	77.30%	0.7711	54.23s
-sgd_seed123.yaml (seed 123)	79.22%	0.7916	62.98s
-Mean ± Std	78.71% ± 1.24%	0.7859 ± 0.0130	56.52s ± 5.67s
-3. Final Test Set Evaluation (results/sgd_seed42/checkpoints/best.pt)
-Test Accuracy: 78.57%
-Test Macro-F1: 0.7854
-Test Loss: 0.6226
-The test metrics align closely with the multi-seed validation average (78.71% ± 1.24%), confirming strong generalization without overfitting.
-Per-class insights (from confusion matrix):
-Strongest classes: automobile (900/1000), ship (895/1000), truck (875/1000), airplane (816/1000), frog (809/1000), horse (806/1000).
-Hardest classes: cat (624/1000), bird (679/1000), dog (716/1000).
-Largest confusion pairs:
-cat ↔ dog: 147 cat predicted as dog, 138 dog predicted as cat.
-cat → bird (71) and cat → frog (65).
-bird → deer (69) and bird → airplane (59).
-airplane → ship (64) and ship → airplane (47).
-automobile ↔ truck: 58 automobile predicted as truck, 55 truck predicted as automobile.
-4. Error Analysis (Top-10 High-Confidence Misclassifications)
-Index	True Label	Predicted Label	Confidence
-3645	automobile	truck	99.83%
-8521	truck	ship	99.67%
-8981	horse	deer	99.64%
-7559	ship	automobile	99.61%
-1693	deer	ship	99.55%
-9449	truck	automobile	99.46%
-1686	airplane	ship	99.42%
-6439	cat	deer	99.39%
-802	deer	bird	99.28%
-2405	cat	frog	99.24%
-Observations:
-Fine-grained semantic overlap: Several top errors involve visually similar classes at 32×32 resolution (automobile ↔ truck at #3645 and #9449, horse → deer at #8981).
-Background/context shortcuts: Mistakes like airplane → ship (#1686), truck → ship (#8521), and deer → ship (#1693) suggest the shallow 3-block CNN occasionally relies heavily on uniform blue/gray backgrounds rather than object silhouette.
-Overconfidence: High softmax confidence (>99.2%) on misclassified samples is typical for cross-entropy training without label smoothing or temperature scaling.
+```
+
+The output directory configured in each YAML file receives `resolved_config.yaml`, `metrics.json`, `test_eval.json` (for evaluation), and a `checkpoints/` directory when training with checkpointing enabled. CIFAR-10 is downloaded automatically when needed.
+
+## Experiment results
+
+The results below are the values recorded for the runs included with this repository. Each run used 20 epochs, `SmallCNN` (94,762 trainable parameters), and a batch size of 128. The recorded runs used cosine learning-rate scheduling.
+
+### Configuration comparison
+
+| Run | Augmentation | Optimizer (configured) | Learning rate | Best validation accuracy | Best validation macro-F1 | Duration |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Baseline | No | AdamW, weight decay 1e-4 | 0.001 | 75.24% | 0.7503 | 36.77 s |
+| Augmented | Yes | AdamW, weight decay 1e-4 | 0.001 | 73.96% | 0.7360 | 37.66 s |
+| `sgd.yaml` | Yes | **AdamW**, weight decay 5e-4 | 0.05 | 79.62% | 0.7951 | 43.69 s |
+
+The `sgd*.yaml` files currently specify `optimizer: "adamw"`, despite their names and the original experiment notes describing SGD. The table reflects the checked-in configuration; the reported metrics should not be attributed to SGD without confirming which optimizer produced those runs.
+
+### Seed stability (`sgd` configurations)
+
+| Configuration | Seed | Best validation accuracy | Best validation macro-F1 | Duration |
+| --- | ---: | ---: | ---: | ---: |
+| `sgd.yaml` | 42 | 79.62% | 0.7951 | 52.35 s |
+| `sgd_seed7.yaml` | 7 | 77.30% | 0.7711 | 54.23 s |
+| `sgd_seed123.yaml` | 123 | 79.22% | 0.7916 | 62.98 s |
+| Mean ± standard deviation | — | 78.71% ± 1.24% | 0.7859 ± 0.0130 | 56.52 s ± 5.67 s |
+
+### Test-set evaluation
+
+Recorded evaluation of `results/sgd_seed42/checkpoints/best.pt`:
+
+| Metric | Result |
+| --- | ---: |
+| Accuracy | 78.57% |
+| Macro-F1 | 0.7854 |
+| Loss | 0.6226 |
+
+Per-class correct predictions from the 1,000 test examples per class:
+
+- Strongest: automobile (900), ship (895), truck (875), airplane (816), frog (809), and horse (806).
+- Most challenging: cat (624), bird (679), and dog (716).
+
+Notable confusion pairs include cat/dog (147 cats predicted as dogs; 138 dogs predicted as cats), automobile/truck (58 automobiles predicted as trucks; 55 trucks predicted as automobiles), and airplane/ship (64 airplanes predicted as ships; 47 ships predicted as airplanes).
+
+### Highest-confidence misclassifications
+
+| Test index | True class | Predicted class | Confidence |
+| ---: | --- | --- | ---: |
+| 3645 | automobile | truck | 99.83% |
+| 8521 | truck | ship | 99.67% |
+| 8981 | horse | deer | 99.64% |
+| 7559 | ship | automobile | 99.61% |
+| 1693 | deer | ship | 99.55% |
+| 9449 | truck | automobile | 99.46% |
+| 1686 | airplane | ship | 99.42% |
+| 6439 | cat | deer | 99.39% |
+| 802 | deer | bird | 99.28% |
+| 2405 | cat | frog | 99.24% |
+
+These examples show class overlap at CIFAR-10's 32×32 resolution and high-confidence mistakes. The table is descriptive of this run and does not establish why individual errors occurred.

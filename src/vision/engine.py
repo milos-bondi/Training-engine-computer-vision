@@ -1,3 +1,5 @@
+"""Training and validation loop with metrics and optional checkpointing."""
+
 from pathlib import Path
 
 import torch
@@ -9,6 +11,7 @@ from vision.metrics import ClassificationMeter
 
 
 class Trainer:
+    """Coordinate model optimization, validation, scheduling, and checkpoints."""
     def __init__(
         self,
         model: nn.Module,
@@ -21,6 +24,7 @@ class Trainer:
         checkpoint_dir: Path | str | None = None,
         seed: int = 7,
     ) -> None:
+        """Initialize the trainer and its optional scheduler/checkpoint settings."""
         if scheduler_step_on not in ("epoch", "batch"):
             raise ValueError("scheduler_step_on must be either 'epoch' or 'batch'")
         self.model = model.to(device)
@@ -38,6 +42,7 @@ class Trainer:
         self.seed = seed
 
     def train_epoch(self, loader: DataLoader) -> dict[str, object]:
+        """Run one optimization pass over the training loader."""
         self.model.train()
         meter = ClassificationMeter(num_classes=self.num_classes)
         for x, y in loader:
@@ -64,6 +69,7 @@ class Trainer:
 
     @torch.no_grad()
     def validate(self, loader: DataLoader) -> dict[str, object]:
+        """Evaluate the model and return aggregated classification metrics."""
         self.model.eval()
         meter = ClassificationMeter(num_classes=self.num_classes)
         for x, y in loader:
@@ -80,6 +86,10 @@ class Trainer:
     def fit(
         self, train_loader: DataLoader, val_loader: DataLoader, epochs: int
     ) -> list[dict[str, object]]:
+        """Train through the requested epoch count and return epoch history.
+
+        Training starts at ``start_epoch``, which supports checkpoint resumption.
+        """
         history: list[dict[str, object]] = []
         for epoch in range(self.start_epoch, epochs):
             torch.manual_seed(self.seed + epoch)

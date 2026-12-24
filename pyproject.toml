@@ -1,7 +1,7 @@
 [project]
 name = "training-engine-computer-vision"
 version = "0.1.0"
-description = "Add your description here"
+description = "A reproducible PyTorch training pipeline for CIFAR-10 image classification."
 readme = "README.md"
 authors = [
     { name = "Milos Bondi", email = "mbondi@ethz.ch" }
