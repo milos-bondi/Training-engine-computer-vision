@@ -5,7 +5,7 @@ num_workers: 2
 
 # Dati e percorsi
 data_dir: "data"
-output_dir: "results"
+output_dir: "results/baseline"
 val_split: 0.1       # 10% del train (5000 immagini su 50000)
 
 # Iperparametri di training
@@ -17,3 +17,8 @@ lr: 0.001
 model_name: "small_cnn"
 num_classes: 10
 dropout: 0.2
+augment: False
+optimizer: "adamw"
+weight_decay: 0.0001
+momentum: 0.9
+scheduler: "cosine"
